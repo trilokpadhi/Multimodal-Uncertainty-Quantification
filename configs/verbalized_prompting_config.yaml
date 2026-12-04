@@ -1,0 +1,55 @@
+# Example Configuration for Verbalized Prompting Methods
+# This configuration demonstrates how to use JSON and XML-based verbalized prompting
+
+# Model configuration
+mm_model:
+  model_path: "llava-hf/llava-1.5-7b-hf"  # Or your custom model path
+  model_name: "llava-1.5-7b"
+  
+  # Generation parameters
+  generation_params:
+    temperature: 0.7  # Higher for more diverse responses
+    top_p: 0.9
+    num_beams: 1
+    max_new_tokens: 512  # Increased to accommodate structured output
+    no_of_responses_sampled_per_image: 5  # Sample multiple responses for uncertainty estimation
+    stop_str: "###"
+
+# Data configuration
+data:
+  dataset: "slake"  # or "vqa", "gqa", etc.
+  data_dir: "./data"
+  split: "test"
+  batch_size: 1
+
+# Verbalized prompting configuration
+verbalized_prompting:
+  enabled: true
+  method: "json"  # Options: "json", "xml", "both"
+  
+  # JSON-specific settings
+  json:
+    use_pretty_format: true
+    
+  # XML-specific settings
+  xml:
+    use_pretty_format: true
+
+# Logging configuration
+logging:
+  explanation_dir: "./my_outputs_verbalized"
+  log_level: "INFO"
+  save_intermediate: true
+
+# Test configuration (for test_verbalized_prompting.py)
+test:
+  image_path: "./test/sample_image.jpg"
+  question: "What medical condition is shown in this image?"
+  num_samples: 3
+
+# Evaluation configuration
+evaluation:
+  # Compare verbalized confidence with other uncertainty metrics
+  compute_ece: true  # Expected Calibration Error
+  compute_correlation: true  # Correlation with token probabilities
+  confidence_bins: 10

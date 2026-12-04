@@ -1,0 +1,32 @@
+# Configuration for Distributed Verbalized Prompting Experiments
+# Compatible with run_all_verbalized_methods_distributed.py
+
+# Data configuration
+data:
+  dataset: "vqa"
+  root_dir: "/staging/users/tpadhi1/Multimodal-Uncertainty-Quantification/datasets_/VQA"
+  image_dir: "val2014"
+  annotation_file: "v2/annotations/v2_mscoco_val2014_annotations_1000_20260215_204300.json"
+  question_file: "v2/questions/v2_OpenEnded_mscoco_val2014_questions_1000_20260215_204300.json"
+  samples: 1000  # Total number of samples (will be split across GPUs)
+
+# Model configuration
+mm_model:
+  model_path: "llava-hf/llava-1.5-7b-hf"
+  
+  # Generation parameters
+  temperature: 0.7
+  top_p: 0.9
+  num_beams: 1
+  max_new_tokens: 512
+  no_of_responses_sampled_per_image: 1  # 1 response for verbalized methods (confidence is the uncertainty measure)
+
+# Verbalized prompting configuration
+verbalized_prompting:
+  methods: "all"  # Options: "all" or comma-separated: "baseline_cot,topk,vcap,self_reflection"
+  format: "xml"   # Options: "xml" or "json"
+
+# Logging configuration
+logging:
+  explanation_dir: "/staging/users/tpadhi1/Multimodal-Uncertainty-Quantification/verbalized_outputs_distributed"
+  log_level: "INFO"

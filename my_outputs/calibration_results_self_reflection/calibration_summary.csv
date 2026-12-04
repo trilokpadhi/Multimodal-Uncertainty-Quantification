@@ -1,0 +1,2 @@
+method,format,num_samples,avg_confidence,accuracy,ece,parsing_success_rate
+self_reflection,xml,976,0.9176536885245902,0.6618852459016393,0.1981740119586776,100.0

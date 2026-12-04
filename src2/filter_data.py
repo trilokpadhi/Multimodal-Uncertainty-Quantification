@@ -1,6 +1,10 @@
 """
 To run the script, use the following command:
-python src/filter_data.py --dataset vqa --sample_size 1000 --filter_type 'random'
+python src2/filter_data.py --dataset vqa --sample_size 1000 --filter_type 'random'
+
+For SLAKE dataset (English-only filtering):
+python src2/filter_data.py --dataset slake --split train --filter_type grounded --output_dir dataset/SLAKE/Slake1.0
+python src2/filter_data.py --dataset slake --split train --filter_type random --sample_size 1000 --output_dir dataset/SLAKE/Slake1.0
 """
 
 import json
@@ -9,6 +13,7 @@ from tqdm import tqdm
 from datetime import datetime
 import argparse
 import os
+from datasets import load_dataset
 
 
 def load_json_file(file_path):
@@ -40,10 +45,12 @@ def main():
     ======== Randomly Sample Data from a JSON File ========
     """
     # Parse command line arguments
-    parser = argparse.ArgumentParser(description="Filter and sample VQA/GQA datasets.")
-    parser.add_argument('--dataset', type=str, required=True, choices=['vqa', 'gqa'], help="Specify the dataset to process: 'vqa' or 'gqa'")
+    parser = argparse.ArgumentParser(description="Filter and sample VQA/GQA/SLAKE datasets.")
+    parser.add_argument('--dataset', type=str, required=True, choices=['vqa', 'gqa', 'slake'], help="Specify the dataset to process: 'vqa', 'gqa', or 'slake'")
     parser.add_argument('--sample_size', type=int, default=2000, help="Number of samples to extract")
     parser.add_argument('--filter_type', type=str, default='random', choices=['random', 'grounded'], help="Specify the type of filtering to apply: 'random' or 'grounded'")
+    parser.add_argument('--split', type=str, default='train', choices=['train', 'validation', 'test'], help="Specify the split for SLAKE dataset")
+    parser.add_argument('--output_dir', type=str, default='dataset/SLAKE/Slake1.0', help="Output directory for filtered SLAKE dataset")
     args = parser.parse_args()
             
     
@@ -172,6 +179,76 @@ def main():
     elif args.dataset == 'gqa':
         # Add GQA dataset processing logic here
         print("GQA dataset processing is not implemented yet.")
+    
+    elif args.dataset == 'slake':
+        print(f"Loading SLAKE dataset from Hugging Face...")
+        
+        # Load the entire SLAKE dataset from Hugging Face (includes images)
+        dataset = load_dataset("mdwiratathya/SLAKE-vqa-english")
+        
+        # Select the split
+        if args.split not in dataset:
+            raise ValueError(f"Invalid split '{args.split}'. Available splits: {list(dataset.keys())}")
+        
+        split_data = dataset[args.split]
+        print(f"Loaded {len(split_data)} samples from {args.split} split")
+        
+        # Filter for English questions only
+        print("Filtering for English questions only...")
+        english_data = [sample for sample in tqdm(split_data, desc="Filtering English") 
+                       if sample.get('q_lang', '').lower() == 'en']
+        print(f"Found {len(english_data)} English questions")
+        
+        if args.filter_type == 'grounded':
+            # Filter for specific question types that can be grounded
+            # For medical images, we focus on 'what' questions which are more amenable to visual grounding
+            print("Filtering for 'what' questions...")
+            filtered_data = [sample for sample in tqdm(english_data, desc="Filtering question types")
+                           if sample.get('question', '').lower().startswith('what')]
+            print(f"Found {len(filtered_data)} 'what' questions")
+            output_name = f"filtered_slake_{args.split}_english_what"
+            
+        elif args.filter_type == 'random':
+            # Random sampling from English questions
+            if len(english_data) > args.sample_size:
+                print(f"Randomly sampling {args.sample_size} questions...")
+                filtered_data = random.sample(english_data, args.sample_size)
+            else:
+                print(f"Using all {len(english_data)} English questions (less than sample_size)")
+                filtered_data = english_data
+            output_name = f"filtered_slake_{args.split}_english_random_{len(filtered_data)}"
+        else:
+            raise ValueError("Unsupported filter type. Please choose either 'random' or 'grounded'.")
+        
+        # Create output directory if it doesn't exist
+        os.makedirs(args.output_dir, exist_ok=True)
+        output_path = os.path.join(args.output_dir, output_name)
+        
+        # Convert filtered list back to HF dataset and save
+        from datasets import Dataset
+        filtered_dataset = Dataset.from_list(filtered_data)
+        filtered_dataset.save_to_disk(output_path)
+        
+        print(f"\nFiltered SLAKE dataset saved to: {output_path}")
+        print(f"Total samples: {len(filtered_dataset)}")
+        print(f"\nSample entry:")
+        print(filtered_dataset[0])
+        
+        # Print statistics
+        print(f"\nDataset Statistics:")
+        print(f"  - Language: English only")
+        print(f"  - Split: {args.split}")
+        print(f"  - Filter type: {args.filter_type}")
+        print(f"  - Total questions: {len(filtered_dataset)}")
+        
+        # Count question types
+        question_types = {}
+        for sample in filtered_dataset:
+            q_type = sample.get('question', '').split()[0].lower() if sample.get('question') else 'unknown'
+            question_types[q_type] = question_types.get(q_type, 0) + 1
+        print(f"\nTop question types:")
+        for q_type, count in sorted(question_types.items(), key=lambda x: x[1], reverse=True)[:5]:
+            print(f"  - {q_type}: {count}")
 
 if __name__ == '__main__':
     main()

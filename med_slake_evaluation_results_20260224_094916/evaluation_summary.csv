@@ -1,0 +1,6 @@
+Verbalized_Method,Grounding_Model,ECE,Best_T,Best_C,N_Questions
+Llava Med Baseline Cot Slake,None (Baseline),0.0,,,2
+Llava Med Baseline Cot Slake,Temperature Scaling,0.0,0.1,,2
+Llava Med Baseline Cot Slake,BioMedCLIP,0.0,0.1,0.0,2
+Llava Med Baseline Cot Slake,Llama32 11B,0.0,0.1,0.0,2
+Llava Med Baseline Cot Slake,Med Qwen VL,0.0,0.1,0.0,2

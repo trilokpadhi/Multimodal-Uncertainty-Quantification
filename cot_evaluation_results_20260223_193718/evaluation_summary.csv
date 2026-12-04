@@ -1,0 +1,5 @@
+Verbalized_Method,Grounding_Model,ECE,Best_T,Best_C,N_Questions
+Baseline Cot,None (Baseline),0.2730491329479769,,,692
+Baseline Cot,SAM,0.030187552580848896,0.1,0.45,554
+Baseline Cot,Llama32 11B,0.020758122743682307,0.1,0.5,554
+Baseline Cot,Qwen VL,0.009927797833935012,0.1,0.5,554

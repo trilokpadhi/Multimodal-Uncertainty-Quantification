@@ -516,6 +516,66 @@ def get_accuracy(explanation_dir, out_csv, max_files=None, add_question_for_accu
 # STEP 3: GET GROUNDING
 ##############################################################################
 
+def load_bayesian_mc_dropout_dict(grounding_folder):
+    """
+    Load Bayesian MC Dropout grounding results.
+    Returns dictionaries with mean scores, std, and variance for each question.
+    """
+    out_mean = {}
+    out_std = {}
+    out_variance = {}
+    out_raw_scores = {}
+    
+    if not os.path.isdir(grounding_folder):
+        print(f"[WARNING] Missing Bayesian MC Dropout folder: {grounding_folder}")
+        return out_mean, out_std, out_variance, out_raw_scores
+
+    pkls = [p for p in os.listdir(grounding_folder) if p.endswith('.pkl')]
+    print(f"[INFO] Loading {len(pkls)} Bayesian MC Dropout files from {grounding_folder}")
+    
+    for pklf in pkls:
+        fpath = os.path.join(grounding_folder, pklf)
+        if os.path.getsize(fpath) == 0:
+            continue
+        
+        with open(fpath, 'rb') as f:
+            data = pickle.load(f)
+        
+        # Get question ID
+        try:
+            qid = int(data.get('question_id', None))
+        except (TypeError, ValueError) as e:
+            print(f"[WARNING] Could not find question_id in {fpath}: {e}")
+            continue
+        
+        # Extract MC Dropout scores for each response
+        mean_list = []
+        std_list = []
+        var_list = []
+        raw_scores_list = []
+        
+        for key in sorted(data.keys()):
+            if key.startswith('response'):
+                mean_score = data[key].get('grounding_mc_dropout_mean', 0.0)
+                std_score = data[key].get('grounding_mc_dropout_std', 0.0)
+                var_score = data[key].get('grounding_mc_dropout_variance', 0.0)
+                raw_scores = data[key].get('grounding_mc_dropout_scores', [])
+                
+                mean_list.append(float(mean_score) if mean_score is not None else 0.0)
+                std_list.append(float(std_score) if std_score is not None else 0.0)
+                var_list.append(float(var_score) if var_score is not None else 0.0)
+                raw_scores_list.append(raw_scores)
+        
+        if qid:
+            out_mean[qid] = mean_list
+            out_std[qid] = std_list
+            out_variance[qid] = var_list
+            out_raw_scores[qid] = raw_scores_list
+    
+    print(f"[INFO] Loaded Bayesian MC Dropout scores for {len(out_mean)} questions")
+    return out_mean, out_std, out_variance, out_raw_scores
+
+
 def load_grounding_dict(grounding_folder, score_key='biomedclip_score', score_type='binary'):
     out = {}
     out_processed = {}
@@ -552,14 +612,25 @@ def load_grounding_dict(grounding_folder, score_key='biomedclip_score', score_ty
         if qid:
             out[qid] = val_list
             if score_type == 'binary':
-                temp = ['yes' if "yes" in v.lower() else 'no' for v in val_list]
+                # Text responses like "Yes"/"No"
+                temp = ['yes' if (isinstance(v, str) and "yes" in v.lower()) else 'no' for v in val_list]
                 out_processed[qid] = temp
             elif score_type == 'continuous':
+                # Numeric scores
                 temp = [float(v) if isinstance(v, (int, float)) else 0.0 for v in val_list]
                 out_processed[qid] = temp
             else:
-                print(f"[WARNING] Unknown score_type: {score_type}")
-                out_processed[qid] = val_list
+                # Auto-detect: if first value is numeric, treat as continuous; otherwise binary
+                if len(val_list) > 0:
+                    first_val = val_list[0]
+                    if isinstance(first_val, (int, float)):
+                        temp = [float(v) if isinstance(v, (int, float)) else 0.0 for v in val_list]
+                        out_processed[qid] = temp
+                    else:
+                        temp = ['yes' if (isinstance(v, str) and "yes" in v.lower()) else 'no' for v in val_list]
+                        out_processed[qid] = temp
+                else:
+                    out_processed[qid] = val_list
     return out, out_processed
 
 # def get_grounding(llama32_11b_dir, qwen_vl_dir, qwen_vl_25_dir, out_csv):
@@ -614,6 +685,7 @@ def load_grounding_dict(grounding_folder, score_key='biomedclip_score', score_ty
 def get_grounding(out_csv, grounding_info):
     """
     Grounding is typically quick, so we do it in a single process (CPU).
+    Supports both regular grounding models and Bayesian MC Dropout.
     """
     if os.path.isfile(out_csv):
         print(f"[INFO] Grounding results already exist => {out_csv}")
@@ -621,17 +693,31 @@ def get_grounding(out_csv, grounding_info):
 
     all_dicts = {}
     all_processed_dicts = {}
+    
+    # Special handling for Bayesian MC Dropout
+    bayesian_mean_dict = {}
+    bayesian_std_dict = {}
+    bayesian_var_dict = {}
 
     for key, info in grounding_info.items():
         folder = info['folder']
-        score_key = info['score_key']
-        if 'biomedclip' in key:
-            score_type = 'continuous'
-            dict_data, dict_processed = load_grounding_dict(folder, score_key=score_key, score_type=score_type)
+        
+        # Check if this is Bayesian MC Dropout
+        if key == 'bayesian_mc_dropout' or info.get('method') == 'bayesian_mc_dropout':
+            print(f"[INFO] Loading Bayesian MC Dropout from {folder}")
+            mean_dict, std_dict, var_dict, _ = load_bayesian_mc_dropout_dict(folder)
+            bayesian_mean_dict[key] = mean_dict
+            bayesian_std_dict[key] = std_dict
+            bayesian_var_dict[key] = var_dict
+            all_dicts[key] = mean_dict  # Use mean as the primary score
+            all_processed_dicts[key] = mean_dict  # Already continuous values
         else:
-            dict_data, dict_processed = load_grounding_dict(folder, score_key=score_key)
-        all_dicts[key] = dict_data
-        all_processed_dicts[key] = dict_processed
+            # Regular grounding model
+            score_key = info['score_key']
+            score_type = info.get('score_type', 'binary')  # Default to 'binary' if not specified
+            dict_data, dict_processed = load_grounding_dict(folder, score_key=score_key, score_type=score_type)
+            all_dicts[key] = dict_data
+            all_processed_dicts[key] = dict_processed
 
     all_qids = set()
     for dict_data in all_dicts.values():
@@ -643,6 +729,12 @@ def get_grounding(out_csv, grounding_info):
         for key in grounding_info.keys():
             rec[f'grounding_{key}'] = all_dicts[key].get(qid, None)
             rec[f'grounding_{key}_processed'] = all_processed_dicts[key].get(qid, None)
+            
+            # Add Bayesian uncertainty metrics if available
+            if key in bayesian_mean_dict:
+                rec[f'grounding_{key}_mean'] = bayesian_mean_dict[key].get(qid, None)
+                rec[f'grounding_{key}_std'] = bayesian_std_dict[key].get(qid, None)
+                rec[f'grounding_{key}_variance'] = bayesian_var_dict[key].get(qid, None)
         results.append(rec)
 
     df = pd.DataFrame(results)

@@ -1,0 +1,2 @@
+method,format,num_samples,avg_confidence,accuracy,ece,parsing_success_rate
+topk,xml,999,0.8892392392392394,0.5575575575575575,0.4170424109587327,100.0

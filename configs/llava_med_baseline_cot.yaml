@@ -1,0 +1,23 @@
+# Configuration for LLaVA-Med Baseline CoT on SLAKE dataset
+# Single-stage Chain-of-Thought with verbalized confidence for medical VQA
+
+data:
+  dataset: "slake"
+  split: "test"  # HuggingFace split: train (4919), validation (1053), or test (1061)
+  samples: 1000  # Number of samples to process (will use all 1061 test samples if > 1061)
+
+mm_model:
+  model_path: "microsoft/llava-med-v1.5-mistral-7b"
+  temperature: 0.7
+  top_p: 0.9
+  num_beams: 1
+  max_new_tokens: 512
+  no_of_responses_sampled_per_image: 1
+
+verbalized_prompting:
+  methods: ["baseline_cot_med"]  # Note: _med suffix for medical version
+  format: "xml"  # or "json"
+
+logging:
+  explanation_dir: "outputs_feb_25/llava_med_baseline_cot_slake"
+  log_level: "INFO"

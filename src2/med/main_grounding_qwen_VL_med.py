@@ -22,8 +22,9 @@ from huggingface_hub import login
 # ------------------------------------------------------------------
 # Logging setup
 logging.basicConfig(filename='inference_log.log', level=logging.INFO)
-# key = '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'
-key = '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'
+# key = 'YOUR_HF_TOKEN'
+# key = 'YOUR_HF_TOKEN'
+key = os.getenv('HF_API_KEY')
 
 login(key)
 
@@ -38,14 +39,26 @@ def grounding_inference_pipeline(config, rank, world_size):
     model = Qwen2VLForConditionalGeneration.from_pretrained(model_id, torch_dtype=torch.float16).to(device)
     processor = AutoProcessor.from_pretrained(model_id)
 
-    # 2) Get the full list of .pkl files, then create a subset for each rank
-    all_files = os.listdir(config['logging']['explanation_dir'])
-    all_files = sorted(all_files)  # Not strictly necessary, but can be helpful for consistency
-    all_files = [f for f in all_files if os.path.isfile(os.path.join(config['logging']['explanation_dir'], f))]
+    # 2) Get the full list of .pkl files from all rank subdirectories
+    explanation_dir = config['logging']['explanation_dir']
+    all_files = []
+    
+    # Check if there are rank subdirectories
+    for item in os.listdir(explanation_dir):
+        item_path = os.path.join(explanation_dir, item)
+        if os.path.isdir(item_path) and item.startswith('rank_'):
+            # Collect files from rank subdirectories
+            for file in os.listdir(item_path):
+                if file.endswith('.pkl'):
+                    all_files.append(os.path.join(item, file))
+        elif item.endswith('.pkl'):
+            # Also include files directly in the explanation_dir
+            all_files.append(item)
+    
+    all_files = sorted(all_files)  # Sort for consistency
 
     # Partition the files by rank using the stride approach
     subset_files = all_files[rank::world_size]
-    # subset_files = all_files
 
     # 3) Iterate over the subset of files for this rank
     for file in tqdm(subset_files, desc=f"Rank {rank} processing"):
@@ -54,7 +67,7 @@ def grounding_inference_pipeline(config, rank, world_size):
             sample = pickle.load(f)
 
         # question_id = sample['question_ids'][0]
-        question_id = sample['qids'][0]
+        question_id = sample.get('qids', sample.get('question_ids', [None]))[0]
         print(f"Rank {rank} - Processing question {question_id}")
 
         # 4) Grounding with GroundingDINO + SAM

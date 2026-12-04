@@ -1,0 +1,5 @@
+Verbalized_Method,Grounding_Model,ECE,Best_T,Best_C,N_Questions
+Vcap,None (Baseline),0.2818421052631579,,,190
+Vcap,SAM,0.018131121875606504,0.1,0.26,152
+Vcap,Llama32 11B,0.06610526315789475,0.1,0.32,95
+Vcap,Qwen VL,0.16355263157894734,0.1,0.19,152

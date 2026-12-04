@@ -1,0 +1,30 @@
+# Grounding Configuration for LLaVA-Med Baseline CoT SLAKE with Med Qwen VL
+# Medical domain Qwen VL for binary yes/no visual grounding
+
+# Data configuration (for reference - not directly used in grounding)
+data:
+  dataset: "slake"
+  root_dir: "/staging/users/tpadhi1/Multimodal-Uncertainty-Quantification/datasets_/Slake1.0"
+  image_dir: "imgs"
+  annotation_file: "train.json"
+  samples: 1000
+
+# Grounding model configurations
+grounding:
+  # Medical Qwen VL 2B (biomed fine-tuned)
+  qwen_vl_model_path: "AdaptLLM/biomed-Qwen2-VL-2B-Instruct"
+
+# Logging configuration
+logging:
+  # INPUT: LLaVA-Med baseline CoT explanation files (will process from all ranks automatically)
+  explanation_dir: "outputs_feb_25/llava_med_baseline_cot_slake"
+  
+  # OUTPUT: Med Qwen VL grounding results
+  grounding_dir_with_qwen_vl_25_7B: "outputs_feb_25/llava_med_baseline_cot_slake_grounded/med_qwen"
+
+# Notes:
+# - Uses biomed-Qwen2-VL-2B-Instruct (medical domain fine-tuned)
+# - Provides binary yes/no responses for grounding
+# - The grounding script will automatically read from rank_0, rank_1, rank_2, rank_3 subdirectories
+# - Each GPU will process a subset of files from all ranks
+# - Output will be saved in the grounding_dir_with_qwen_vl directory

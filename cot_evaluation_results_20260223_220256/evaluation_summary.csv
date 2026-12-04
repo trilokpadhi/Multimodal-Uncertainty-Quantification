@@ -1,0 +1,7 @@
+Verbalized_Method,Grounding_Model,ECE,Best_T,Best_C,N_Questions
+Baseline Cot,None (Baseline),0.2730491329479769,,,692
+Baseline Cot,Temperature Scaling,0.17584951462704673,10.0,,554
+Baseline Cot,SAM,0.03850571592157087,0.33807615230460925,0.4,554
+Baseline Cot,Llama32 11B,0.020758122743682307,0.1,0.5,554
+Baseline Cot,Qwen VL,0.009927797833935012,0.1,0.5,554
+Baseline Cot,CLIP,0.01865063234142384,0.1,0.45,554

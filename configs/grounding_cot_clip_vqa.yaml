@@ -1,0 +1,29 @@
+# Grounding Configuration for Baseline CoT VQA outputs with CLIP
+# This config runs CLIP grounding on CoT baseline verbalized outputs
+
+# Data configuration (for reference - not directly used in grounding)
+data:
+  dataset: "vqa"
+  root_dir: "/staging/users/tpadhi1/Multimodal-Uncertainty-Quantification/datasets_/VQA"
+  image_dir: "val2014"
+  annotation_file: "v2/annotations/v2_mscoco_val2014_annotations_1000_20260215_204300.json"
+  question_file: "v2/questions/v2_OpenEnded_mscoco_val2014_questions_1000_20260215_204300.json"
+  samples: 1000
+
+# Grounding model configurations
+grounding:
+  # CLIP Model
+  clip_model_path: "openai/clip-vit-base-patch32"
+
+# Logging configuration
+logging:
+  # INPUT: Baseline CoT explanation files (will process from all ranks automatically)
+  explanation_dir: "outputs_feb_25/baseline_cot"
+  
+  # OUTPUT: CLIP grounding results
+  grounding_dir_with_clip: "outputs_feb_25/baseline_cot_grounded/clip"
+
+# Notes:
+# - The grounding script will automatically read from rank_0, rank_1, rank_2, rank_3 subdirectories
+# - Each GPU will process a subset of files from all ranks
+# - Output will be saved in the grounding_dir_with_clip directory

@@ -1,0 +1,4 @@
+Verbalized_Method,Grounding_Model,ECE,Best_T,Best_C,N_Questions
+Self Reflection,None (Baseline),0.41001137656427766,,,879
+Self Reflection,Temperature Scaling,0.33392309200380726,10.0,,703
+Self Reflection,SAM,0.055976403553307,0.1,0.19,163

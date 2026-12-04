@@ -35,13 +35,26 @@ def grounding_inference_pipeline(config, rank, world_size):
     segmentator = AutoModelForMaskGeneration.from_pretrained(config['grounding']['segmenter_id']).half().to(device)
     processor_sam = AutoProcessor.from_pretrained(config['grounding']['segmenter_id'])
 
-    # 2) Get the full list of .pkl files, then create a subset for each rank
-    all_files = os.listdir(config['logging']['explanation_dir'])
-    all_files = sorted(all_files)  # Not strictly necessary, but can be helpful for consistency
+    # 2) Get the full list of .pkl files from all rank subdirectories
+    explanation_dir = config['logging']['explanation_dir']
+    all_files = []
+    
+    # Check if there are rank subdirectories
+    for item in os.listdir(explanation_dir):
+        item_path = os.path.join(explanation_dir, item)
+        if os.path.isdir(item_path) and item.startswith('rank_'):
+            # Collect files from rank subdirectories
+            for file in os.listdir(item_path):
+                if file.endswith('.pkl'):
+                    all_files.append(os.path.join(item, file))
+        elif item.endswith('.pkl'):
+            # Also include files directly in the explanation_dir
+            all_files.append(item)
+    
+    all_files = sorted(all_files)  # Sort for consistency
 
     # Partition the files by rank using the stride approach
     subset_files = all_files[rank::world_size]
-    # subset_files = all_files
 
     # 3) Iterate over the subset of files for this rank
     for file in tqdm(subset_files, desc=f"Rank {rank} processing"):

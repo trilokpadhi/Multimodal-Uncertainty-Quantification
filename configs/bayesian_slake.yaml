@@ -1,0 +1,39 @@
+# Configuration for Bayesian Grounding Pipeline
+# Usage: python src2/main_grounding_qwen_bayesian.py --config configs/bayesian_slake.yaml --no_distributed
+
+samples: 20
+triple_extraction: false
+
+data:
+  dataset: "slake"
+  root_dir: "/staging/users/tpadhi1/Multimodal-Uncertainty-Quantification/datasets_/Slake1.0/"
+  image_dir: "imgs/"
+  samples: 100  # Number of questions to process
+
+mm_model:
+  model_path: 'microsoft/llava-med-v1.5-mistral-7b'
+  model_base: 'mistralai/Mistral-7B-Instruct-v0.2'
+  model_name: 'llava-med-v1.5-mistral-7b'
+  temperature: 0.5
+  top_p: 1 
+  num_beams: 1
+  max_new_tokens: 512
+  no_of_responses_sampled_per_image: 20
+  inference_batch_size: 20
+
+# BayesAdapt configuration
+bayesadapt:
+  checkpoint_path: "BayesAdapt/logs2/Qwen/Qwen3-VL-8B-Instruct/16bit/scalabl/rank8/vlm/seed0/slake/state_dict.pt"
+  config_path: "BayesAdapt/logs2/Qwen/Qwen3-VL-8B-Instruct/16bit/scalabl/rank8/vlm/seed0/slake/config.yaml"
+  num_samples: 10  # M = number of Bayesian samples per response
+  hf_model: "Qwen/Qwen3-VL-8B-Instruct"
+
+logging:
+  # Input: LLaVA explanations
+  explanation_dir: "runs_slake/bayesian_test/explanations"
+  
+  # Output: Bayesian grounding results
+  grounding_dir_bayesian: "runs_slake/bayesian_test/grounding_bayesian"
+  
+  # For comparison (optional)
+  grounding_dir_deterministic: "runs_slake/bayesian_test/grounding_deterministic"

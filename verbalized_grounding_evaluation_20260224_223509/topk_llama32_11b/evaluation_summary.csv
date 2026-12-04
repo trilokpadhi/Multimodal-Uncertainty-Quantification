@@ -1,0 +1,4 @@
+Verbalized_Method,Grounding_Model,ECE,Best_T,Best_C,N_Questions
+Topk,None (Baseline),0.29723684210526324,,,760
+Topk,Temperature Scaling,0.12573971505006595,10.0,,608
+Topk,Llama32 11B,0.049342105263157895,0.1,0.5,152

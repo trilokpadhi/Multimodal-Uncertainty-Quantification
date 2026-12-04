@@ -1,0 +1,13 @@
+Verbalized Prompting Experiment Summary
+================================================================================
+
+Num samples: 10
+Model: llava-hf/llava-1.5-7b-hf
+Responses per image: 1
+
+Method               Format   Parsing Success      Avg Confidence 
+--------------------------------------------------------------------------------
+baseline_cot         xml      1/1 (100.0%)      0.700
+topk                 xml      1/1 (100.0%)      0.800
+vcap                 xml      0/1 (0.0%)      0.000
+self_reflection      xml      1/1 (100.0%)      0.950

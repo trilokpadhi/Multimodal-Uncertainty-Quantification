@@ -14,8 +14,9 @@ from inference_utils import generate_clip_scores
 # ------------------------------------------------------------------
 # Logging setup
 logging.basicConfig(filename='inference_log.log', level=logging.INFO)
-key = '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'
-login(key)
+key = os.getenv('HF_API_KEY')
+# login(key)
+login(token=key, add_to_git_credential=False, new_session=False)
 
 #################################################################################
 # Updated grounding_inference_pipeline for CLIP
@@ -25,12 +26,30 @@ def grounding_inference_pipeline(config, rank, world_size):
     device = f"cuda:{rank}"
     
     # Load the CLIP model and processor from transformers
-    model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32")
-    processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
+    clip_model_path = config['grounding'].get('clip_model_path', 'openai/clip-vit-base-patch32')
+    model = CLIPModel.from_pretrained(clip_model_path)
+    processor = CLIPProcessor.from_pretrained(clip_model_path)
     model.to(device).eval()
 
-    # 2) Get the full list of .pkl files and partition by rank
-    all_files = sorted(os.listdir(config['logging']['explanation_dir']))
+    # 2) Get the full list of .pkl files from all rank subdirectories
+    explanation_dir = config['logging']['explanation_dir']
+    all_files = []
+    
+    # Check if there are rank subdirectories
+    for item in os.listdir(explanation_dir):
+        item_path = os.path.join(explanation_dir, item)
+        if os.path.isdir(item_path) and item.startswith('rank_'):
+            # Collect files from rank subdirectories
+            for file in os.listdir(item_path):
+                if file.endswith('.pkl'):
+                    all_files.append(os.path.join(item, file))
+        elif item.endswith('.pkl'):
+            # Also include files directly in the explanation_dir
+            all_files.append(item)
+    
+    all_files = sorted(all_files)  # Sort for consistency
+
+    # Partition the files by rank using the stride approach
     subset_files = all_files[rank::world_size]
 
     # 3) Process each file assigned to this rank
@@ -40,8 +59,7 @@ def grounding_inference_pipeline(config, rank, world_size):
             sample = pickle.load(f)
 
         # Use the first question id from the sample for logging
-        # question_id = sample['qids'][0] 
-        question_id = sample['question_ids'][0] # for vqa
+        question_id = sample.get('question_ids', sample.get('qids', [None]))[0]
 
         print(f"Rank {rank} - Processing question {question_id}")
 

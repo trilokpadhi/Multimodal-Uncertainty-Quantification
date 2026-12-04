@@ -1,0 +1,2 @@
+method,format,num_samples,avg_confidence,accuracy,ece,parsing_success_rate
+vcap,xml,431,0.9076566125290024,0.5359628770301624,0.4413398692810458,100.0

@@ -36,6 +36,52 @@ def compute_ece(confidences, accuracies, n_bins=10):
     return ece
 
 
+def compute_brier_score(confidences, accuracies):
+    """
+    Compute Brier Score: mean squared error between confidence and correctness.
+
+    Args:
+        confidences: 1D array-like of confidence scores in [0,1]
+        accuracies:  1D array-like of 0/1 correctness
+    Returns:
+        Float in [0,1]; lower is better.
+    """
+    confidences = np.array(confidences, dtype=float)
+    accuracies = np.array(accuracies, dtype=float)
+    return float(np.mean((confidences - accuracies) ** 2))
+
+
+def compute_smooth_ece(confidences, accuracies, bandwidth=0.1, n_eval=100):
+    """
+    Compute Smooth ECE using a Gaussian kernel instead of hard bins.
+
+    Avoids bin-boundary artifacts by weighting each sample's contribution
+    to each evaluation point via a Gaussian kernel with the given bandwidth.
+
+    Args:
+        confidences: 1D array-like of confidence scores in [0,1]
+        accuracies:  1D array-like of 0/1 correctness
+        bandwidth:   Gaussian kernel bandwidth (default 0.1)
+        n_eval:      Number of evaluation points in [0,1] (default 100)
+    Returns:
+        Float representing the smooth ECE; lower is better.
+    """
+    confidences = np.array(confidences, dtype=float)
+    accuracies = np.array(accuracies, dtype=float)
+    eval_pts = np.linspace(0.0, 1.0, n_eval)
+
+    weighted_gap = 0.0
+    total_weight = 0.0
+    for e in eval_pts:
+        weights = np.exp(-0.5 * ((confidences - e) / bandwidth) ** 2)
+        w_sum = weights.sum()
+        if w_sum > 1e-9:
+            acc_hat = (weights * accuracies).sum() / w_sum
+            weighted_gap += w_sum * abs(acc_hat - e)
+            total_weight += w_sum
+
+    return float(weighted_gap / total_weight) if total_weight > 1e-9 else 0.0
+
 
 def plot_multiple_calibration_curve(
     df, confidence_cols, correctness_col,
@@ -458,9 +504,22 @@ if __name__ == '__main__':
             
             # Apply temperature scaling on evaluation set for baseline
             df_eval[f'temperature_scaled_{conf_col}'] = df_eval[conf_col].values ** (1.0 / best_T_exp)
-            # Calculate and store eval ECE for temperature-scaled baseline for this fold
+            # Calculate and store eval ECE / Smooth ECE / Brier Score for temp-scaled baseline
             eval_ece_ts_baseline = compute_ece(df_eval[f'temperature_scaled_{conf_col}'].values, df_eval["accuracy"].values)
             cv[cv_iter][conf_col]["eval_ece_temp_scaled_baseline"] = eval_ece_ts_baseline
+            cv[cv_iter][conf_col]["eval_smooth_ece_temp_scaled_baseline"] = compute_smooth_ece(
+                df_eval[f'temperature_scaled_{conf_col}'].values, df_eval["accuracy"].values
+            )
+            cv[cv_iter][conf_col]["eval_brier_temp_scaled_baseline"] = compute_brier_score(
+                df_eval[f'temperature_scaled_{conf_col}'].values, df_eval["accuracy"].values
+            )
+            # Also store baseline (uncalibrated) smooth ECE and Brier Score
+            cv[cv_iter][conf_col]["eval_smooth_ece_baseline"] = compute_smooth_ece(
+                df_eval[conf_col].values, df_eval["accuracy"].values
+            )
+            cv[cv_iter][conf_col]["eval_brier_baseline"] = compute_brier_score(
+                df_eval[conf_col].values, df_eval["accuracy"].values
+            )
             
             # For each grounding model, find the best (T, C)
             for gr_col in gr_cols:
@@ -487,12 +546,13 @@ if __name__ == '__main__':
                     best_T_exp,
                     best_C_exp
                 )
-                # Compute and store ECE on evaluation set for this method
-                eval_ece_exponent_calibrated = compute_ece(
-                    df_eval[f'exponent_calibrated_{gr_col}_{conf_col}'].values,
-                    df_eval["accuracy"].values
-                )
-                cv[cv_iter][conf_col][gr_col]["eval_ece_exponent_calibrated"] = eval_ece_exponent_calibrated
+                # Compute and store ECE / Smooth ECE / Brier Score on evaluation set
+                _calib_vals = df_eval[f'exponent_calibrated_{gr_col}_{conf_col}'].values
+                _acc_vals   = df_eval["accuracy"].values
+                eval_ece_exponent_calibrated = compute_ece(_calib_vals, _acc_vals)
+                cv[cv_iter][conf_col][gr_col]["eval_ece_exponent_calibrated"]        = eval_ece_exponent_calibrated
+                cv[cv_iter][conf_col][gr_col]["eval_smooth_ece_exponent_calibrated"] = compute_smooth_ece(_calib_vals, _acc_vals)
+                cv[cv_iter][conf_col][gr_col]["eval_brier_exponent_calibrated"]      = compute_brier_score(_calib_vals, _acc_vals)
                 
                 # Calibrate grounding scores alone using temperature scaling
                 # Corrected call to find_best_exponent_baseline_TC:
@@ -516,12 +576,13 @@ if __name__ == '__main__':
                 # as it only scales gr_col based on best_T_exp_gr.
                 df_eval[f'temperature_scaled_gr_only_{gr_col}'] = df_eval[gr_col].values ** (1.0 / best_T_exp_gr)
                 
-                # Compute and store ECE on evaluation set for grounding-only temperature scaling
-                eval_ece_gr_temp_scaled = compute_ece(
-                    df_eval[f'temperature_scaled_gr_only_{gr_col}'].values,
-                    df_eval["accuracy"].values
-                )
-                cv[cv_iter][conf_col][gr_col]["eval_ece_gr_temp_scaled"] = eval_ece_gr_temp_scaled
+                # Compute and store ECE / Smooth ECE / Brier for grounding-only temperature scaling
+                _gr_only_vals = df_eval[f'temperature_scaled_gr_only_{gr_col}'].values
+                _gr_only_acc  = df_eval["accuracy"].values
+                eval_ece_gr_temp_scaled = compute_ece(_gr_only_vals, _gr_only_acc)
+                cv[cv_iter][conf_col][gr_col]["eval_ece_gr_temp_scaled"]        = eval_ece_gr_temp_scaled
+                cv[cv_iter][conf_col][gr_col]["eval_smooth_ece_gr_temp_scaled"] = compute_smooth_ece(_gr_only_vals, _gr_only_acc)
+                cv[cv_iter][conf_col][gr_col]["eval_brier_gr_temp_scaled"]      = compute_brier_score(_gr_only_vals, _gr_only_acc)
             
             # Plot reliability diagrams (only for the first CV iteration as an example)
             if cv_iter == 0:
@@ -569,12 +630,16 @@ if __name__ == '__main__':
     for conf_col in confidence_cols:
         # Aggregate baseline ECE for this confidence column (already uses eval ECE)
         baseline_ece_values = [cv[i][conf_col]["baseline_ece"] for i in range(no_of_cv_iterations)]
+        baseline_smooth_ece_values = [cv[i][conf_col].get("eval_smooth_ece_baseline", np.nan) for i in range(no_of_cv_iterations)]
+        baseline_brier_values      = [cv[i][conf_col].get("eval_brier_baseline", np.nan) for i in range(no_of_cv_iterations)]
         summary_rows.append({
             "baseline_confidence": conf_col,
             "calibration_method": "None (Baseline)",
             "grounding_model_context": "N/A",
             "mean_eval_ece": np.mean(baseline_ece_values),
             "variance_eval_ece": np.var(baseline_ece_values),
+            "mean_smooth_ece": np.nanmean(baseline_smooth_ece_values),
+            "mean_brier": np.nanmean(baseline_brier_values),
             "mean_T": np.nan,
             "mean_C": np.nan,
             "mean_calib_ece": np.nan # Baseline ECE is on eval set
@@ -627,6 +692,8 @@ if __name__ == '__main__':
             "grounding_model_context": "N/A",
             "mean_eval_ece": np.nanmean(temp_scaled_baseline_eval_ece_values), # Use nanmean
             "variance_eval_ece": np.round(np.nanvar(temp_scaled_baseline_eval_ece_values), 7),
+            "mean_smooth_ece": np.nanmean([cv[i][conf_col].get("eval_smooth_ece_temp_scaled_baseline", np.nan) for i in range(no_of_cv_iterations)]),
+            "mean_brier": np.nanmean([cv[i][conf_col].get("eval_brier_temp_scaled_baseline", np.nan) for i in range(no_of_cv_iterations)]),
             "mean_T": np.mean(T_values_baseline_temp),
             "mean_C": np.nan,
             "mean_calib_ece": np.mean(calib_ece_baseline_temp)
@@ -644,6 +711,8 @@ if __name__ == '__main__':
                 "grounding_model_context": gr_col,
                 "mean_eval_ece": np.mean(eval_ece_values_exp_c),
                 "variance_eval_ece": np.round(np.var(eval_ece_values_exp_c), 7),
+                "mean_smooth_ece": np.nanmean([cv[i][conf_col][gr_col].get("eval_smooth_ece_exponent_calibrated", np.nan) for i in range(no_of_cv_iterations)]),
+                "mean_brier": np.nanmean([cv[i][conf_col][gr_col].get("eval_brier_exponent_calibrated", np.nan) for i in range(no_of_cv_iterations)]),
                 "mean_T": np.mean(T_values_exp_c),
                 "mean_C": np.mean(C_values_exp_c),
                 "mean_calib_ece": np.mean(calib_ece_values_exp_c)
@@ -659,6 +728,8 @@ if __name__ == '__main__':
                 "grounding_model_context": gr_col, # Specifies which grounding score was scaled
                 "mean_eval_ece": np.mean(eval_ece_gr_temp),
                 "variance_eval_ece": np.round(np.var(eval_ece_gr_temp), 7),
+                "mean_smooth_ece": np.nanmean([cv[i][conf_col][gr_col].get("eval_smooth_ece_gr_temp_scaled", np.nan) for i in range(no_of_cv_iterations)]),
+                "mean_brier": np.nanmean([cv[i][conf_col][gr_col].get("eval_brier_gr_temp_scaled", np.nan) for i in range(no_of_cv_iterations)]),
                 "mean_T": np.mean(T_values_gr_temp),
                 "mean_C": np.nan,
                 "mean_calib_ece": np.mean(calib_ece_gr_temp) # This is the calib ECE for this method
@@ -672,6 +743,8 @@ if __name__ == '__main__':
         "grounding_model_context": "GroundingContext",
         "mean_eval_ece": "MeanEvalECE",
         "variance_eval_ece": "VarEvalECE",
+        "mean_smooth_ece": "MeanSmoothECE",
+        "mean_brier": "MeanBrier",
         "mean_T": "MeanT",
         "mean_C": "MeanC",
         "mean_calib_ece": "MeanCalibECE"

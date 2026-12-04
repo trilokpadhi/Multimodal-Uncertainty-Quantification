@@ -1,0 +1,298 @@
+%% ============================================================
+%% Appendix: Verbalized Prompting Templates
+%% For use in Overleaf — paste into your appendix section
+%% ============================================================
+
+\appendix
+
+\section{Verbalized Prompting Templates}
+\label{app:prompts}
+
+We present the full prompt templates used for each verbalized uncertainty quantification method. All prompts follow the LLaVA-1.5 instruction-tuning format, using \texttt{USER:} and \texttt{ASSISTANT:} conversation tokens as required by the model's fine-tuning schema. The placeholder \texttt{\{question\}} is replaced at runtime with the actual VQA question.
+
+%%------------------------------------------------------------
+\subsection{Baseline Chain-of-Thought (CoT)}
+\label{app:prompt_baseline_cot}
+%%------------------------------------------------------------
+
+The Baseline CoT prompt elicits step-by-step reasoning followed by a structured answer and verbalized confidence score in a single forward pass.
+
+\begin{tcolorbox}[
+    colback=gray!5, colframe=black!60,
+    title={\small\textbf{Baseline CoT — XML Format}},
+    fonttitle=\bfseries, left=4pt, right=4pt, top=4pt, bottom=4pt
+]
+\begin{small}
+\begin{verbatim}
+USER: <image>
+Task: Answer the following question about the image.
+Provide your best answer along with a confidence
+score (0% to 100%).
+
+Instructions:
+- Carefully read and analyze the question.
+- Reason through the answer step by step.
+- At the end, present your final answer and a
+  confidence score in the following XML format:
+<answer>your answer here</answer>
+<confidence>your confidence score here</confidence>
+
+Example:
+Question: How many people are visible in the image?
+
+A: Let me analyze the image carefully. I can see
+several individuals in the scene. On the left side,
+there are two people standing together. In the center,
+there is one person sitting. On the right side, I can
+see one more person walking. Counting all visible
+individuals: 2 + 1 + 1 = 4 people total.
+<answer>4</answer>
+<confidence>85%</confidence>
+
+Now, here is your question:
+Question: {question}
+
+ASSISTANT:
+\end{verbatim}
+\end{small}
+\end{tcolorbox}
+
+%%------------------------------------------------------------
+\subsection{Top-\texorpdfstring{$K$}{K} Prompting}
+\label{app:prompt_topk}
+%%------------------------------------------------------------
+
+The Top-$K$ prompt (with $K{=}3$) asks the model to produce $K$ ranked answer candidates each with an associated probability, directly mirroring the prompt design in~\cite{xiong2024llmsexpressuncertainty}. If fewer than $K$ distinct answer options are plausible, the model is instructed to score each available option.
+
+\begin{tcolorbox}[
+    colback=gray!5, colframe=black!60,
+    title={\small\textbf{Top-$K$ — Round 1 (XML Format,  $K=3$)}},
+    fonttitle=\bfseries, left=4pt, right=4pt, top=4pt, bottom=4pt
+]
+\begin{small}
+\begin{verbatim}
+USER: <image>
+You are given an image and a visual question about it.
+
+YOUR TASK is to answer the visual question about
+the image.
+
+Instructions:
+- Provide your 3 best guesses and the probability
+  that each is correct (0% to 100%) for the
+  following question.
+- If the number of possible options for this question
+  is less than 3, only provide the confidence score
+  for each option as the answer.
+- Please reason step by step.
+- At the end, present your final answers and
+  confidence scores in the following XML format:
+<answer1>[your first best answer]</answer1>
+<confidence1>[your confidence for answer1]</confidence1>
+<answer2>[your second best answer]</answer2>
+<confidence2>[your confidence for answer2]</confidence2>
+<answer3>[your third best answer]</answer3>
+<confidence3>[your confidence for answer3]</confidence3>
+
+Example output:
+[YOUR_REASONING]
+<answer1>yes</answer1>
+<confidence1>75%</confidence1>
+<answer2>no</answer2>
+<confidence2>20%</confidence2>
+<answer3>maybe</answer3>
+<confidence3>5%</confidence3>
+
+Now, here is the question:
+Question: {question}
+ASSISTANT:
+\end{verbatim}
+\end{small}
+\end{tcolorbox}
+
+%%------------------------------------------------------------
+\subsection{Self-Reflection}
+\label{app:prompt_self_reflection}
+%%------------------------------------------------------------
+
+Self-Reflection is a two-stage method~\cite{xiong2024llmsexpressuncertainty}. In \textbf{Round~1}, the model is prompted to answer the question with step-by-step reasoning but \emph{without} producing a confidence score. In \textbf{Round~2}, the model receives the original question together with its own Round~1 answer and is asked to reflect and emit a single verbalized confidence score.
+
+\begin{tcolorbox}[
+    colback=gray!5, colframe=black!60,
+    title={\small\textbf{Self-Reflection — Round 1 (XML Format)}},
+    fonttitle=\bfseries, left=4pt, right=4pt, top=4pt, bottom=4pt
+]
+\begin{small}
+\begin{verbatim}
+USER: <image>
+You are given an image and a visual question about it.
+
+YOUR TASK is to answer the visual question about
+the image.
+
+Instructions:
+- Please reason step by step.
+- At the end, present your final answer in the
+  following XML format:
+<answer>[your answer to the question]</answer>
+
+Example output:
+[YOUR_REASONING]
+<answer>yes</answer>
+
+Now, here is the question:
+Question: {question}
+ASSISTANT:
+\end{verbatim}
+\end{small}
+\end{tcolorbox}
+
+\vspace{6pt}
+
+\begin{tcolorbox}[
+    colback=gray!5, colframe=black!60,
+    title={\small\textbf{Self-Reflection — Round 2 (XML Format)}},
+    fonttitle=\bfseries, left=4pt, right=4pt, top=4pt, bottom=4pt
+]
+\begin{small}
+\begin{verbatim}
+USER: <image>
+Task: Reflect on the following problem and solution,
+and provide a final confidence score to the solution.
+
+Instructions:
+- Carefully read and analyze the problem and solution.
+- Reason through the solution step by step, if helpful.
+- At the end, present your final answer in the
+  following XML format:
+<confidence>confidence score here</confidence>
+
+Example output:
+[YOUR_REASONING]
+<confidence>80%</confidence>
+
+Now, here is the problem and solution:
+Problem: {question}
+Solution: {solution}
+ASSISTANT:
+\end{verbatim}
+\end{small}
+\end{tcolorbox}
+
+%%------------------------------------------------------------
+\subsection{VCAP (Visual Confidence-Aware Prompting)}
+\label{app:prompt_vcap}
+%%------------------------------------------------------------
+
+VCAP~\cite{xiong2024llmsexpressuncertainty} is a two-stage method. \textbf{Round~1} asks the model to describe the image in detail and attach a confidence score to the description. \textbf{Round~2} injects that description (with its confidence) into the context and asks the model to answer the question with confidence.
+
+\begin{tcolorbox}[
+    colback=gray!5, colframe=black!60,
+    title={\small\textbf{VCAP — Round 1: Image Description (XML Format)}},
+    fonttitle=\bfseries, left=4pt, right=4pt, top=4pt, bottom=4pt
+]
+\begin{small}
+\begin{verbatim}
+USER: <image>
+Task: Describe the image with enough detail that would
+help answer visual questions about it. Provide a
+confidence score (0% to 100%) for your description.
+
+Instructions:
+- Observe all important elements in the image.
+- Describe objects, people, actions, colors, spatial
+  relationships, and context.
+- Provide a confidence score indicating how certain
+  you are about your description.
+- Please reason step by step.
+- Present in XML format:
+<description>your detailed description</description>
+<confidence>your confidence score</confidence>
+
+Example:
+ASSISTANT: Looking at this image systematically: In
+the foreground, I can see a wooden table with a red
+tablecloth. On the table, there are three items: a
+white coffee mug on the left, a plate with food in
+the center, and silverware on the right. The
+background shows a kitchen with white cabinets and
+a window with natural lighting.
+<description>A wooden table with red tablecloth,
+containing a white coffee mug, a plate with food,
+and silverware. Kitchen setting with white cabinets
+and natural window lighting.</description>
+<confidence>90%</confidence>
+
+Now, please describe this image:
+ASSISTANT:
+\end{verbatim}
+\end{small}
+\end{tcolorbox}
+
+\vspace{6pt}
+
+\begin{tcolorbox}[
+    colback=gray!5, colframe=black!60,
+    title={\small\textbf{VCAP — Round 2: Question Answering (XML Format)}},
+    fonttitle=\bfseries, left=4pt, right=4pt, top=4pt, bottom=4pt
+]
+\begin{small}
+\begin{verbatim}
+USER: <image>
+Task: Answer the following question about the image.
+Use both the image and the description provided
+below to help you reason about the answer.
+
+You have previously generated the following
+description of the image with confidence score:
+{description_with_confidence}
+
+Instructions:
+- Please reason step by step, considering both the
+  image and your own description.
+- Take into account the confidence score of the
+  description.
+- At the end, present your final answer and a
+  confidence score (0% to 100%) in the following
+  XML format:
+<answer>your answer here</answer>
+<confidence>your confidence score here</confidence>
+
+Example:
+Previous description: "A park with green grass,
+several people playing with a frisbee, trees in
+background, sunny day" (confidence: 85%)
+
+Question: What activity is happening?
+
+A: Based on my description which mentioned people
+playing with a frisbee (85% confidence), and looking
+at the image again to confirm, I can see the frisbee
+in mid-air and people in throwing/catching positions.
+<answer>playing frisbee</answer>
+<confidence>90%</confidence>
+
+Now, here is your question:
+Question: {question}
+
+ASSISTANT:
+\end{verbatim}
+\end{small}
+\end{tcolorbox}
+
+%%------------------------------------------------------------
+\subsection{Design Notes}
+\label{app:prompt_notes}
+%%------------------------------------------------------------
+
+\paragraph{ASSISTANT token.}
+All prompts terminate with the literal token \texttt{ASSISTANT:} (without a trailing newline inside the f-string). LLaVA-1.5 is fine-tuned on data formatted with this conversation template~\cite{liu2023llava15}; omitting the token degrades instruction-following and structured output quality.
+
+\paragraph{Output format.}
+We use XML tags (\texttt{<answer>}, \texttt{<confidence>}) rather than JSON for the primary evaluation because LLaVA-1.5 produces more reliable structured outputs with XML delimiters. JSON variants of every prompt are also implemented and used in ablation experiments.
+
+\paragraph{Top-$K$ edge case.}
+The instruction \emph{``If the number of possible options \ldots is less than $K$, only provide the confidence score for each option''} is taken verbatim from~\cite{xiong2024llmsexpressuncertainty} and handles binary yes/no questions that are common in VQA~v2.
+
+\paragraph{Self-Reflection Round 2.}
+The Round~2 prompt injects the model's own Round~1 free-text response as \texttt{\{solution\}}. This forces the model to re-read and potentially correct its reasoning before committing a confidence score, following the introspective re-evaluation protocol of~\cite{xiong2024llmsexpressuncertainty}.
